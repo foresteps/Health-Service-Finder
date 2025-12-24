@@ -39,7 +39,7 @@ export default function GeolocationButton({ onLocation }: GeolocationButtonProps
   };
 
   return (
-    <div className="mb-4">
+    <div className="mb-4 text-center">
       <button
         onClick={getLocation}
         disabled={loading}
