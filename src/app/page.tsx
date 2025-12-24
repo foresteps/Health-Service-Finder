@@ -218,8 +218,8 @@ export default function Home() {
 
         {/* Modal */}
         {showModal && selectedCenter && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-end justify-center z-50 p-4">
-            <div className="bg-white w-full max-w-2xl rounded-2xl p-6 max-h-[80vh] overflow-y-auto">
+          <div className="fixed inset-0 backdrop-blur-sm flex items-end justify-center z-50 p-4">
+            <div className="bg-white w-full max-w-2xl rounded-2xl p-6 max-h-[80vh] overflow-y-auto shadow-2xl animate-slide-up">
               <div className="flex justify-between items-center mb-6">
                 <h3 className="text-2xl font-bold text-gray-900 flex items-center">
                   <span className="text-3xl mr-3">
