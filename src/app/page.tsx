@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import GeolocationButton from '../components/GeolocationButton';
 import MedicalCentersFetcher from '../components/MedicalCentersFetcher';
@@ -63,9 +63,9 @@ export default function Home() {
     }
   };
 
-  const handleCenters = (fetchedCenters: MedicalCenter[]) => {
+  const handleCenters = useCallback((fetchedCenters: MedicalCenter[]) => {
     setCenters(fetchedCenters);
-  };
+  }, []);
 
   const effectiveLat = userLat || manualLat;
   const effectiveLng = userLng || manualLng;
