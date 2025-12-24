@@ -10,6 +10,7 @@ interface MedicalCentersFetcherProps {
   radius: number;
   categoryIds: ServiceCategoryId[];
   onCenters: (centers: HealthService[]) => void;
+  onSearchComplete?: (resultCount: number) => void;
 }
 
 const OVERPASS_ENDPOINTS = [
@@ -27,11 +28,28 @@ type OverpassElement = {
   tags?: Record<string, string>;
 };
 
-export default function MedicalCentersFetcher({ lat, lng, radius, categoryIds, onCenters }: MedicalCentersFetcherProps) {
+export default function MedicalCentersFetcher({ lat, lng, radius, categoryIds, onCenters, onSearchComplete }: MedicalCentersFetcherProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [updatedMessage, setUpdatedMessage] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const updatedToastTimerRef = useRef<number | null>(null);
+
+  const clearUpdatedToastTimer = () => {
+    if (updatedToastTimerRef.current === null) return;
+    window.clearTimeout(updatedToastTimerRef.current);
+    updatedToastTimerRef.current = null;
+  };
+
+  const showUpdatedToast = (message: string) => {
+    setUpdatedMessage(message);
+    clearUpdatedToastTimer();
+    updatedToastTimerRef.current = window.setTimeout(() => {
+      setUpdatedMessage(null);
+      updatedToastTimerRef.current = null;
+    }, 5000);
+  };
 
   const query = useMemo(() => {
     if (lat === null || lng === null) return null;
@@ -54,8 +72,11 @@ export default function MedicalCentersFetcher({ lat, lng, radius, categoryIds, o
     abortRef.current = controller;
 
     if (categoryIds.length === 0) {
+      clearUpdatedToastTimer();
+      setUpdatedMessage(null);
       setLoading(false);
       setError(null);
+      setNotice(null);
       onCenters([]);
       return () => controller.abort();
     }
@@ -64,6 +85,8 @@ export default function MedicalCentersFetcher({ lat, lng, radius, categoryIds, o
       setLoading(true);
       setError(null);
       setNotice(null);
+      clearUpdatedToastTimer();
+      setUpdatedMessage(null);
 
       const sleep = (ms: number, signal: AbortSignal) =>
         new Promise<void>((resolve, reject) => {
@@ -197,6 +220,12 @@ export default function MedicalCentersFetcher({ lat, lng, radius, categoryIds, o
           .filter((s): s is HealthService => s !== null);
 
         onCenters(services);
+        onSearchComplete?.(services.length);
+        showUpdatedToast(
+          services.length === 0
+            ? 'No health services found for this search.'
+            : `Updated: showing ${services.length} result${services.length === 1 ? '' : 's'}.`
+        );
         if (!usedFallbackRadius && !usedLegacyQuery) setNotice(null);
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') {
@@ -214,32 +243,90 @@ export default function MedicalCentersFetcher({ lat, lng, radius, categoryIds, o
     return () => controller.abort();
   }, [categoryIds, lat, lng, onCenters, query, radius]);
 
+  useEffect(() => {
+    return () => clearUpdatedToastTimer();
+  }, []);
+
   if (lat === null || lng === null) return null;
 
+  if (!loading && !error && !notice && !updatedMessage) return null;
+
   return (
-    <div className="mb-4 text-center">
-      {loading && (
-        <div className="inline-flex items-center px-4 py-2 bg-[#00ACB1] text-white rounded-lg">
-          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-          Loading health services...
-        </div>
-      )}
-      {notice && !error && !loading && (
-        <div className="bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-3 rounded-lg">
-          <div className="flex items-center">
-            <span className="mr-2">ℹ️</span>
-            <span>{notice}</span>
+    <div className="fixed bottom-4 left-0 right-0 z-[9998] px-4">
+      <div className="mx-auto max-w-4xl flex flex-col items-center gap-2">
+        {loading && (
+          <div
+            className="inline-flex items-center px-4 py-2 bg-[#00ACB1] text-white rounded-lg shadow-lg"
+            aria-live="polite"
+          >
+            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+            Searching health services…
           </div>
-        </div>
-      )}
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
-          <div className="flex items-center">
-            <span className="text-red-500 mr-2">⚠️</span>
-            <span>{error}</span>
+        )}
+
+        {error && !loading && (
+          <div
+            className="w-full max-w-xl bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg shadow-lg"
+            role="alert"
+            aria-live="assertive"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start">
+                <span className="text-red-500 mr-2">⚠️</span>
+                <span>{error}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setError(null)}
+                className="text-red-700/70 hover:text-red-700"
+                aria-label="Dismiss error"
+              >
+                ✕
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+
+        {notice && !error && !loading && (
+          <div className="w-full max-w-xl bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-3 rounded-lg shadow-lg">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start">
+                <span className="mr-2">ℹ️</span>
+                <span>{notice}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNotice(null)}
+                className="text-yellow-800/70 hover:text-yellow-800"
+                aria-label="Dismiss notice"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        )}
+
+        {updatedMessage && !error && !loading && (
+          <div
+            className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg shadow-lg"
+            aria-live="polite"
+          >
+            <span>✅</span>
+            <span>{updatedMessage}</span>
+            <button
+              type="button"
+              onClick={() => {
+                clearUpdatedToastTimer();
+                setUpdatedMessage(null);
+              }}
+              className="ml-1 text-emerald-800/70 hover:text-emerald-800"
+              aria-label="Dismiss update"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

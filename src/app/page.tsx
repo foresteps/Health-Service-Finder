@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, useCallback } from 'react';
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import GeolocationButton from '../components/GeolocationButton';
 import MedicalCentersFetcher from '../components/MedicalCentersFetcher';
@@ -59,6 +59,7 @@ const COUNTRY_CATEGORY_PRESETS: Record<CountryPreset, ServiceCategoryId[]> = {
 const STORAGE_KEYS = {
   countryPreset: 'health-finder:country-preset',
   categoryIds: 'health-finder:category-ids',
+  autoScrollResults: 'health-finder:auto-scroll-results',
 } as const;
 
 export default function Home() {
@@ -76,6 +77,8 @@ export default function Home() {
   const [selectedCenter, setSelectedCenter] = useState<HealthService | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const [autoScrollResults, setAutoScrollResults] = useState(true);
+  const resultsAnchorRef = useRef<HTMLDivElement | null>(null);
 
   const handleLocation = (lat: number, lng: number) => {
     setUserLat(lat);
@@ -132,6 +135,7 @@ export default function Home() {
     try {
       const savedCountry = window.localStorage.getItem(STORAGE_KEYS.countryPreset);
       const savedCategories = window.localStorage.getItem(STORAGE_KEYS.categoryIds);
+      const savedAutoScrollResults = window.localStorage.getItem(STORAGE_KEYS.autoScrollResults);
 
       if (savedCountry === 'US' || savedCountry === 'NG') {
         setCountryPreset(savedCountry);
@@ -147,6 +151,10 @@ export default function Home() {
       } else if (savedCountry === 'US' || savedCountry === 'NG') {
         setCategoryIds(COUNTRY_CATEGORY_PRESETS[savedCountry]);
       }
+
+      if (savedAutoScrollResults === 'true' || savedAutoScrollResults === 'false') {
+        setAutoScrollResults(savedAutoScrollResults === 'true');
+      }
     } catch {
       // ignore invalid localStorage state
     } finally {
@@ -159,10 +167,20 @@ export default function Home() {
     try {
       window.localStorage.setItem(STORAGE_KEYS.countryPreset, countryPreset);
       window.localStorage.setItem(STORAGE_KEYS.categoryIds, JSON.stringify(categoryIds));
+      window.localStorage.setItem(STORAGE_KEYS.autoScrollResults, String(autoScrollResults));
     } catch {
       // ignore storage errors
     }
-  }, [categoryIds, countryPreset, hydrated]);
+  }, [autoScrollResults, categoryIds, countryPreset, hydrated]);
+
+  useEffect(() => {
+    if (!showModal) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [showModal]);
 
   const centersWithDistance = useMemo(() => {
     if (effectiveLat === null || effectiveLng === null) return centers.map((c) => ({ center: c, distanceKm: null as number | null }));
@@ -185,6 +203,20 @@ export default function Home() {
     setCountryPreset(preset);
     setCategoryIds(COUNTRY_CATEGORY_PRESETS[preset]);
   };
+
+  const handleSearchComplete = useCallback(() => {
+    if (!autoScrollResults) return;
+    if (showModal) return;
+
+    const anchor = resultsAnchorRef.current;
+    if (!anchor) return;
+
+    const rect = anchor.getBoundingClientRect();
+    const alreadyNear = rect.top >= 0 && rect.top <= Math.max(180, window.innerHeight * 0.25);
+    if (alreadyNear) return;
+
+    anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [autoScrollResults, showModal]);
 
   return (
     <main className="min-h-screen bg-gray-50">
@@ -249,16 +281,28 @@ export default function Home() {
               <label htmlFor="radius" className="block text-sm font-medium text-gray-700 mb-2">
                 Search radius (km):
               </label>
-              <input
-                id="radius"
-                type="number"
-                min="1"
-                max="50"
-                value={radius}
-                onChange={(e) => setRadius(Number(e.target.value))}
-                className="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#00ACB1] focus:border-transparent w-32"
-                suppressHydrationWarning
-              />
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                <input
+                  id="radius"
+                  type="number"
+                  min="1"
+                  max="50"
+                  value={radius}
+                  onChange={(e) => setRadius(Number(e.target.value))}
+                  className="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#00ACB1] focus:border-transparent w-32"
+                  suppressHydrationWarning
+                />
+
+                <label className="inline-flex items-center gap-2 text-sm text-gray-700 select-none">
+                  <input
+                    type="checkbox"
+                    checked={autoScrollResults}
+                    onChange={(e) => setAutoScrollResults(e.target.checked)}
+                    className="h-4 w-4 accent-[#00ACB1]"
+                  />
+                  Auto-scroll to results after search
+                </label>
+              </div>
               <p className="text-sm text-gray-500 mt-1">Choose between 1-50 km. Larger radii may take longer to search.</p>
             </div>
 
@@ -346,7 +390,16 @@ export default function Home() {
           </div>
         </div>
 
-        <MedicalCentersFetcher lat={effectiveLat} lng={effectiveLng} radius={radius} categoryIds={categoryIds} onCenters={handleCenters} />
+        <MedicalCentersFetcher
+          lat={effectiveLat}
+          lng={effectiveLng}
+          radius={radius}
+          categoryIds={categoryIds}
+          onCenters={handleCenters}
+          onSearchComplete={handleSearchComplete}
+        />
+
+        <div ref={resultsAnchorRef} className="scroll-mt-6" />
 
         {/* Results Section */}
         {centersWithDistance.length > 0 && (
@@ -413,7 +466,7 @@ export default function Home() {
 
         {/* Modal */}
         {showModal && selectedCenter && (
-          <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center z-[99] p-4">
+          <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center z-9999 p-4">
             <div className="bg-white w-full max-w-2xl rounded-2xl p-4 sm:p-6 max-h-[80vh] overflow-y-auto shadow-2xl animate-slide-up">
               <div className="flex justify-between items-center mb-6">
                 <h3 className="text-2xl font-bold text-gray-900 flex items-center">
