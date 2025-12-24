@@ -10,6 +10,7 @@ This Next.js application helps users find addresses of medical centers and hospi
 
 ## Key Features
 - Geolocation-based search using browser's navigator API
+- Manual address input with geocoding via Nominatim API
 - Integration with OpenStreetMap's Overpass API for querying healthcare facilities
 - Interactive map display using Leaflet
 - Responsive design with Tailwind CSS

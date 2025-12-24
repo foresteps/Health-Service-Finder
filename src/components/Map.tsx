@@ -42,7 +42,7 @@ export default function Map({ userLat, userLng, centers }: MapProps) {
         />
         {userLat && userLng && (
           <Marker position={[userLat, userLng]}>
-            <Popup>You are here</Popup>
+            <Popup>Search location</Popup>
           </Marker>
         )}
         {centers.map((center) => (

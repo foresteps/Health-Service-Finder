@@ -21,16 +21,53 @@ interface MedicalCenter {
 export default function Home() {
   const [userLat, setUserLat] = useState<number | null>(null);
   const [userLng, setUserLng] = useState<number | null>(null);
+  const [manualLat, setManualLat] = useState<number | null>(null);
+  const [manualLng, setManualLng] = useState<number | null>(null);
+  const [address, setAddress] = useState('');
+  const [geocoding, setGeocoding] = useState(false);
+  const [geocodeError, setGeocodeError] = useState<string | null>(null);
   const [centers, setCenters] = useState<MedicalCenter[]>([]);
 
   const handleLocation = (lat: number, lng: number) => {
     setUserLat(lat);
     setUserLng(lng);
+    // Clear manual location when using geolocation
+    setManualLat(null);
+    setManualLng(null);
+  };
+
+  const handleGeocode = async () => {
+    if (!address.trim()) return;
+    setGeocoding(true);
+    setGeocodeError(null);
+    try {
+      const response = await fetch(
+        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(address)}&format=json&limit=1`
+      );
+      const data = await response.json();
+      if (data.length > 0) {
+        const { lat, lon } = data[0];
+        setManualLat(parseFloat(lat));
+        setManualLng(parseFloat(lon));
+        // Clear user location when using manual
+        setUserLat(null);
+        setUserLng(null);
+      } else {
+        setGeocodeError('Address not found. Please try a different address.');
+      }
+    } catch {
+      setGeocodeError('Failed to geocode address. Please try again.');
+    } finally {
+      setGeocoding(false);
+    }
   };
 
   const handleCenters = (fetchedCenters: MedicalCenter[]) => {
     setCenters(fetchedCenters);
   };
+
+  const effectiveLat = userLat || manualLat;
+  const effectiveLng = userLng || manualLng;
 
   return (
     <main className="min-h-screen p-8">
@@ -40,9 +77,33 @@ export default function Home() {
           Find hospitals and medical centers within 3km of your location.
         </p>
 
-        <GeolocationButton onLocation={handleLocation} />
+        <div className="mb-8">
+          <GeolocationButton onLocation={handleLocation} />
 
-        <MedicalCentersFetcher lat={userLat} lng={userLng} onCenters={handleCenters} />
+          <div className="text-center mb-4">
+            <p className="mb-2">Or enter your address manually:</p>
+            <div className="flex justify-center gap-2">
+              <input
+                type="text"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="Enter your address"
+                className="px-4 py-2 border rounded flex-1 max-w-md"
+                onKeyPress={(e) => e.key === 'Enter' && handleGeocode()}
+              />
+              <button
+                onClick={handleGeocode}
+                disabled={geocoding || !address.trim()}
+                className="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600 disabled:bg-gray-400"
+              >
+                {geocoding ? 'Searching...' : 'Search'}
+              </button>
+            </div>
+            {geocodeError && <p className="text-red-500 mt-2">{geocodeError}</p>}
+          </div>
+        </div>
+
+        <MedicalCentersFetcher lat={effectiveLat} lng={effectiveLng} onCenters={handleCenters} />
 
         {centers.length > 0 && (
           <div className="mb-8">
@@ -62,7 +123,7 @@ export default function Home() {
           </div>
         )}
 
-        {(userLat && userLng) && <Map userLat={userLat} userLng={userLng} centers={centers} />}
+        {(effectiveLat && effectiveLng) && <Map userLat={effectiveLat} userLng={effectiveLng} centers={centers} />}
       </div>
     </main>
   );
