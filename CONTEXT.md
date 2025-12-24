@@ -1,0 +1,41 @@
+# Medical Centers Finder App
+
+## Purpose
+This Next.js application helps users find addresses of medical centers and hospitals within a 3km radius of their current location.
+
+## Goals
+- Provide quick access to nearby healthcare facilities
+- Display locations on an interactive map
+- Show detailed addresses and contact information when available
+
+## Key Features
+- Geolocation-based search using browser's navigator API
+- Integration with OpenStreetMap's Overpass API for querying healthcare facilities
+- Interactive map display using Leaflet
+- Responsive design with Tailwind CSS
+- Displays list of medical centers with addresses and contact info
+- Map markers with popups showing facility details
+
+## Architecture Decisions
+- Uses Next.js 15 with App Router for modern React development
+- Client-side components for geolocation and map interaction
+- Overpass API chosen for free, no-API-key-required access to OSM data
+- Leaflet for mapping due to its lightweight nature and open-source license
+
+## Tech Stack
+- Next.js 15
+- React 19
+- TypeScript
+- Tailwind CSS v4
+- Leaflet & React-Leaflet for maps
+- Overpass API for data
+
+## Project Structure
+- `src/app/` - Next.js app router pages
+- `src/components/` - Reusable React components
+- `public/` - Static assets
+
+## Conventions
+- Server Components by default, "use client" only when necessary
+- Components stored in `src/components/`
+- Tailwind for styling with utility-first approach
