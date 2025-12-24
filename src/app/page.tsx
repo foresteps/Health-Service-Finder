@@ -28,6 +28,8 @@ export default function Home() {
   const [geocoding, setGeocoding] = useState(false);
   const [geocodeError, setGeocodeError] = useState<string | null>(null);
   const [centers, setCenters] = useState<MedicalCenter[]>([]);
+  const [selectedCenter, setSelectedCenter] = useState<MedicalCenter | null>(null);
+  const [showModal, setShowModal] = useState(false);
 
   const handleLocation = (lat: number, lng: number) => {
     setUserLat(lat);
@@ -66,6 +68,16 @@ export default function Home() {
   const handleCenters = useCallback((fetchedCenters: MedicalCenter[]) => {
     setCenters(fetchedCenters);
   }, []);
+
+  const openModal = (center: MedicalCenter) => {
+    setSelectedCenter(center);
+    setShowModal(true);
+  };
+
+  const closeModal = () => {
+    setShowModal(false);
+    setSelectedCenter(null);
+  };
 
   const effectiveLat = userLat || manualLat;
   const effectiveLng = userLng || manualLng;
@@ -160,7 +172,11 @@ export default function Home() {
 
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mb-8">
               {centers.map((center) => (
-                <div key={center.id} className="bg-white rounded-lg shadow-md p-4 hover:shadow-lg transition-shadow">
+                <div
+                  key={center.id}
+                  className="bg-white rounded-lg shadow-md p-4 hover:shadow-lg transition-shadow cursor-pointer"
+                  onClick={() => openModal(center)}
+                >
                   <div className="flex items-start">
                     <div className="text-2xl mr-3">
                       {center.tags.amenity === 'hospital' ? '🏥' : '🏥'}
@@ -197,6 +213,96 @@ export default function Home() {
               <span className="mr-2">🗺️</span> Location Map
             </h2>
             <Map userLat={effectiveLat} userLng={effectiveLng} centers={centers} />
+          </div>
+        )}
+
+        {/* Modal */}
+        {showModal && selectedCenter && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-end justify-center z-50">
+            <div className="bg-white w-full max-w-2xl rounded-t-3xl p-6 transform transition-transform duration-300 ease-out animate-slide-up">
+              <div className="flex justify-between items-center mb-6">
+                <h3 className="text-2xl font-bold text-gray-900 flex items-center">
+                  <span className="text-3xl mr-3">
+                    {selectedCenter.tags.amenity === 'hospital' ? '🏥' : '🏥'}
+                  </span>
+                  {selectedCenter.tags.name || 'Unnamed Medical Center'}
+                </h3>
+                <button
+                  onClick={closeModal}
+                  className="text-gray-400 hover:text-gray-600 text-2xl"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <h4 className="font-semibold text-gray-700 mb-2">Type</h4>
+                    <p className="text-[#00ACB1] font-medium capitalize">{selectedCenter.tags.amenity}</p>
+                  </div>
+
+                  {selectedCenter.tags['addr:street'] && (
+                    <div>
+                      <h4 className="font-semibold text-gray-700 mb-2">Address</h4>
+                      <p className="text-gray-600">
+                        {selectedCenter.tags['addr:street']}
+                        {selectedCenter.tags['addr:housenumber'] && ` ${selectedCenter.tags['addr:housenumber']}`}
+                        {selectedCenter.tags['addr:city'] && `, ${selectedCenter.tags['addr:city']}`}
+                        {selectedCenter.tags['addr:postcode'] && ` ${selectedCenter.tags['addr:postcode']}`}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {selectedCenter.tags.phone && (
+                    <div>
+                      <h4 className="font-semibold text-gray-700 mb-2">Phone</h4>
+                      <p className="text-gray-600">📞 {selectedCenter.tags.phone}</p>
+                    </div>
+                  )}
+
+                  {selectedCenter.tags.website && (
+                    <div>
+                      <h4 className="font-semibold text-gray-700 mb-2">Website</h4>
+                      <a
+                        href={selectedCenter.tags.website}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[#00ACB1] hover:underline"
+                      >
+                        🌐 Visit Website
+                      </a>
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <h4 className="font-semibold text-gray-700 mb-2">Location</h4>
+                  <p className="text-sm text-gray-600">
+                    📍 Coordinates: {selectedCenter.lat.toFixed(6)}, {selectedCenter.lon.toFixed(6)}
+                  </p>
+                </div>
+
+                {/* Additional OSM tags */}
+                {Object.keys(selectedCenter.tags).length > 2 && (
+                  <div>
+                    <h4 className="font-semibold text-gray-700 mb-2">Additional Information</h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
+                      {Object.entries(selectedCenter.tags)
+                        .filter(([key]) => !['name', 'amenity', 'addr:street', 'addr:housenumber', 'addr:city', 'addr:postcode', 'phone', 'website'].includes(key))
+                        .map(([key, value]) => (
+                          <div key={key} className="bg-gray-50 p-2 rounded">
+                            <span className="font-medium text-gray-600">{key.replace('addr:', '').replace('_', ' ')}:</span>
+                            <span className="ml-1 text-gray-800">{value}</span>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         )}
       </div>
