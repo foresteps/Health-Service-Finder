@@ -31,14 +31,16 @@ export default function MedicalCentersFetcher({ lat, lng, radius, onCenters }: M
     try {
       // Convert radius from km to meters
       const radiusMeters = radius * 1000;
+      // Limit results to prevent timeouts, especially for large radii
+      const maxResults = Math.min(100, Math.max(20, radius * 2)); // Scale limit with radius, max 100
       // Overpass API query for hospitals and clinics within specified radius
       const query = `
-        [out:json][timeout:25];
+        [out:json][timeout:60];
         (
           node(around:${radiusMeters},${latitude},${longitude})[amenity=hospital];
           node(around:${radiusMeters},${latitude},${longitude})[amenity=clinic];
         );
-        out;
+        out ${maxResults};
       `;
 
       const response = await fetch('https://overpass-api.de/api/interpreter', {
@@ -47,7 +49,13 @@ export default function MedicalCentersFetcher({ lat, lng, radius, onCenters }: M
       });
 
       if (!response.ok) {
-        throw new Error('Failed to fetch data from Overpass API');
+        if (response.status === 504) {
+          throw new Error('Search timed out. Try a smaller radius or different location.');
+        } else if (response.status === 429) {
+          throw new Error('Too many requests. Please wait a moment and try again.');
+        } else {
+          throw new Error(`API error: ${response.status} ${response.statusText}`);
+        }
       }
 
       const data = await response.json();

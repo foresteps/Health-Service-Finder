@@ -141,7 +141,7 @@ export default function Home() {
                 onChange={(e) => setRadius(Number(e.target.value))}
                 className="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#00ACB1] focus:border-transparent w-32"
               />
-              <p className="text-sm text-gray-500 mt-1">Choose between 1-50 km</p>
+              <p className="text-sm text-gray-500 mt-1">Choose between 1-50 km. Larger radii may take longer to search.</p>
             </div>
           </div>
         </div>
@@ -153,6 +153,9 @@ export default function Home() {
           <div className="mb-8">
             <h2 className="text-2xl font-semibold mb-6 text-gray-800 flex items-center">
               <span className="mr-2">📋</span> Found {centers.length} Medical Center{centers.length !== 1 ? 's' : ''} within {radius}km
+              {centers.length >= Math.min(100, Math.max(20, radius * 2)) && (
+                <span className="ml-2 text-sm text-orange-600">(showing first {centers.length})</span>
+              )}
             </h2>
 
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mb-8">
