@@ -17,6 +17,8 @@ This Next.js application helps users find addresses of medical centers and hospi
 - Responsive design with Tailwind CSS
 - Displays list of medical centers with addresses and contact info
 - Map markers with popups showing facility details
+- Clickable result cards with detailed slide-up modal
+- Comprehensive facility information display
 
 ## Architecture Decisions
 - Uses Next.js 15 with App Router for modern React development
