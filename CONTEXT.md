@@ -38,6 +38,7 @@ This Next.js application helps users find addresses of medical centers and hospi
 - Increased API timeout to 60 seconds for complex queries
 - Better error handling for network issues and API limits
 - Responsive result display with loading states
+- Stable callbacks to prevent unwanted re-fetching
 
 ## Design
 - Medical green (#00ACB1) as primary brand color
