@@ -16,10 +16,11 @@ interface MedicalCenter {
 interface MedicalCentersFetcherProps {
   lat: number | null;
   lng: number | null;
+  radius: number;
   onCenters: (centers: MedicalCenter[]) => void;
 }
 
-export default function MedicalCentersFetcher({ lat, lng, onCenters }: MedicalCentersFetcherProps) {
+export default function MedicalCentersFetcher({ lat, lng, radius, onCenters }: MedicalCentersFetcherProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,12 +29,14 @@ export default function MedicalCentersFetcher({ lat, lng, onCenters }: MedicalCe
     setError(null);
 
     try {
-      // Overpass API query for hospitals and clinics within 3km
+      // Convert radius from km to meters
+      const radiusMeters = radius * 1000;
+      // Overpass API query for hospitals and clinics within specified radius
       const query = `
         [out:json][timeout:25];
         (
-          node(around:3000,${latitude},${longitude})[amenity=hospital];
-          node(around:3000,${latitude},${longitude})[amenity=clinic];
+          node(around:${radiusMeters},${latitude},${longitude})[amenity=hospital];
+          node(around:${radiusMeters},${latitude},${longitude})[amenity=clinic];
         );
         out;
       `;
@@ -61,13 +64,13 @@ export default function MedicalCentersFetcher({ lat, lng, onCenters }: MedicalCe
     } finally {
       setLoading(false);
     }
-  }, [onCenters]);
+  }, [onCenters, radius]);
 
   useEffect(() => {
     if (lat !== null && lng !== null) {
       fetchCenters(lat, lng);
     }
-  }, [lat, lng, fetchCenters]);
+  }, [lat, lng, radius, fetchCenters]);
 
   if (!lat || !lng) return null;
 

@@ -24,6 +24,7 @@ export default function Home() {
   const [manualLat, setManualLat] = useState<number | null>(null);
   const [manualLng, setManualLng] = useState<number | null>(null);
   const [address, setAddress] = useState('');
+  const [radius, setRadius] = useState(3);
   const [geocoding, setGeocoding] = useState(false);
   const [geocodeError, setGeocodeError] = useState<string | null>(null);
   const [centers, setCenters] = useState<MedicalCenter[]>([]);
@@ -76,7 +77,7 @@ export default function Home() {
         <div className="max-w-4xl mx-auto px-8 text-center">
           <h1 className="text-4xl font-bold mb-4">🏥 Medical Centers Finder</h1>
           <p className="text-xl opacity-90">
-            Find hospitals and medical centers within 3km of your location
+            Find hospitals and medical centers within your chosen radius
           </p>
         </div>
       </div>
@@ -126,16 +127,32 @@ export default function Home() {
                 </p>
               )}
             </div>
+
+            <div>
+              <label htmlFor="radius" className="block text-sm font-medium text-gray-700 mb-2">
+                Search radius (km):
+              </label>
+              <input
+                id="radius"
+                type="number"
+                min="1"
+                max="50"
+                value={radius}
+                onChange={(e) => setRadius(Number(e.target.value))}
+                className="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#00ACB1] focus:border-transparent w-32"
+              />
+              <p className="text-sm text-gray-500 mt-1">Choose between 1-50 km</p>
+            </div>
           </div>
         </div>
 
-        <MedicalCentersFetcher lat={effectiveLat} lng={effectiveLng} onCenters={handleCenters} />
+        <MedicalCentersFetcher lat={effectiveLat} lng={effectiveLng} radius={radius} onCenters={handleCenters} />
 
         {/* Results Section */}
         {centers.length > 0 && (
           <div className="mb-8">
             <h2 className="text-2xl font-semibold mb-6 text-gray-800 flex items-center">
-              <span className="mr-2">📋</span> Found {centers.length} Medical Center{centers.length !== 1 ? 's' : ''}
+              <span className="mr-2">📋</span> Found {centers.length} Medical Center{centers.length !== 1 ? 's' : ''} within {radius}km
             </h2>
 
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mb-8">
