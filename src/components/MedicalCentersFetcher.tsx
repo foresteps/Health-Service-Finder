@@ -72,9 +72,21 @@ export default function MedicalCentersFetcher({ lat, lng, onCenters }: MedicalCe
   if (!lat || !lng) return null;
 
   return (
-    <div className="mb-4">
-      {loading && <p>Loading medical centers...</p>}
-      {error && <p className="text-red-500">Error: {error}</p>}
+    <div className="mb-4 text-center">
+      {loading && (
+        <div className="inline-flex items-center px-4 py-2 bg-[#00ACB1] text-white rounded-lg">
+          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+          Loading medical centers...
+        </div>
+      )}
+      {error && (
+        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+          <div className="flex items-center">
+            <span className="text-red-500 mr-2">⚠️</span>
+            <span>{error}</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

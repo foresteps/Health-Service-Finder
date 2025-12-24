@@ -29,7 +29,16 @@ This Next.js application helps users find addresses of medical centers and hospi
 - TypeScript
 - Tailwind CSS v4
 - Leaflet & React-Leaflet for maps
-- Overpass API for data
+- Overpass API for healthcare data
+- Nominatim API for geocoding
+
+## Design
+- Medical green (#00ACB1) as primary brand color
+- Modern card-based layout with shadows and rounded corners
+- Responsive grid for results display
+- Hero section with call-to-action
+- Loading states with spinners and icons
+- Error states with clear messaging
 
 ## Project Structure
 - `src/app/` - Next.js app router pages

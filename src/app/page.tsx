@@ -70,60 +70,115 @@ export default function Home() {
   const effectiveLng = userLng || manualLng;
 
   return (
-    <main className="min-h-screen p-8">
-      <div className="max-w-4xl mx-auto">
-        <h1 className="text-3xl font-bold mb-8 text-center">Medical Centers Finder</h1>
-        <p className="text-center mb-8">
-          Find hospitals and medical centers within 3km of your location.
-        </p>
+    <main className="min-h-screen bg-gray-50">
+      {/* Hero Section */}
+      <div className="bg-[#00ACB1] text-white py-16">
+        <div className="max-w-4xl mx-auto px-8 text-center">
+          <h1 className="text-4xl font-bold mb-4">🏥 Medical Centers Finder</h1>
+          <p className="text-xl opacity-90">
+            Find hospitals and medical centers within 3km of your location
+          </p>
+        </div>
+      </div>
 
-        <div className="mb-8">
-          <GeolocationButton onLocation={handleLocation} />
+      <div className="max-w-4xl mx-auto px-8 py-8">
+        {/* Search Section */}
+        <div className="bg-white rounded-lg shadow-md p-6 mb-8">
+          <h2 className="text-2xl font-semibold mb-6 text-center text-gray-800">Choose Your Location</h2>
 
-          <div className="text-center mb-4">
-            <p className="mb-2">Or enter your address manually:</p>
-            <div className="flex justify-center gap-2">
-              <input
-                type="text"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="Enter your address"
-                className="px-4 py-2 border rounded flex-1 max-w-md"
-                onKeyPress={(e) => e.key === 'Enter' && handleGeocode()}
-              />
-              <button
-                onClick={handleGeocode}
-                disabled={geocoding || !address.trim()}
-                className="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600 disabled:bg-gray-400"
-              >
-                {geocoding ? 'Searching...' : 'Search'}
-              </button>
+          <div className="space-y-4">
+            <GeolocationButton onLocation={handleLocation} />
+
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-gray-300"></div>
+              </div>
+              <div className="relative flex justify-center text-sm">
+                <span className="px-2 bg-white text-gray-500">OR</span>
+              </div>
             </div>
-            {geocodeError && <p className="text-red-500 mt-2">{geocodeError}</p>}
+
+            <div>
+              <label htmlFor="address" className="block text-sm font-medium text-gray-700 mb-2">
+                Enter your address manually:
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="address"
+                  type="text"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="e.g., 123 Main St, City, Country"
+                  className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#00ACB1] focus:border-transparent"
+                  onKeyPress={(e) => e.key === 'Enter' && handleGeocode()}
+                />
+                <button
+                  onClick={handleGeocode}
+                  disabled={geocoding || !address.trim()}
+                  className="px-6 py-3 bg-[#00ACB1] text-white rounded-lg hover:bg-[#008A8E] disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors font-medium"
+                >
+                  {geocoding ? '🔍 Searching...' : '🔍 Search'}
+                </button>
+              </div>
+              {geocodeError && (
+                <p className="text-red-500 text-sm mt-2 flex items-center">
+                  <span className="mr-1">⚠️</span> {geocodeError}
+                </p>
+              )}
+            </div>
           </div>
         </div>
 
         <MedicalCentersFetcher lat={effectiveLat} lng={effectiveLng} onCenters={handleCenters} />
 
+        {/* Results Section */}
         {centers.length > 0 && (
           <div className="mb-8">
-            <h2 className="text-2xl font-semibold mb-4">Found {centers.length} medical centers</h2>
-            <ul className="mb-4 space-y-2">
+            <h2 className="text-2xl font-semibold mb-6 text-gray-800 flex items-center">
+              <span className="mr-2">📋</span> Found {centers.length} Medical Center{centers.length !== 1 ? 's' : ''}
+            </h2>
+
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mb-8">
               {centers.map((center) => (
-                <li key={center.id} className="border p-4 rounded">
-                  <h3 className="font-bold">{center.tags.name || 'Unnamed'}</h3>
-                  <p>Type: {center.tags.amenity}</p>
-                  {center.tags['addr:street'] && (
-                    <p>Address: {center.tags['addr:street']} {center.tags['addr:housenumber']}</p>
-                  )}
-                  {center.tags.phone && <p>Phone: {center.tags.phone}</p>}
-                </li>
+                <div key={center.id} className="bg-white rounded-lg shadow-md p-4 hover:shadow-lg transition-shadow">
+                  <div className="flex items-start">
+                    <div className="text-2xl mr-3">
+                      {center.tags.amenity === 'hospital' ? '🏥' : '🏥'}
+                    </div>
+                    <div className="flex-1">
+                      <h3 className="font-bold text-gray-900 mb-1">
+                        {center.tags.name || 'Unnamed Medical Center'}
+                      </h3>
+                      <p className="text-sm text-[#00ACB1] font-medium mb-2 capitalize">
+                        {center.tags.amenity}
+                      </p>
+                      {center.tags['addr:street'] && (
+                        <p className="text-sm text-gray-600 mb-1">
+                          📍 {center.tags['addr:street']} {center.tags['addr:housenumber']}
+                        </p>
+                      )}
+                      {center.tags.phone && (
+                        <p className="text-sm text-gray-600">
+                          📞 {center.tags.phone}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
               ))}
-            </ul>
+            </div>
           </div>
         )}
 
-        {(effectiveLat && effectiveLng) && <Map userLat={effectiveLat} userLng={effectiveLng} centers={centers} />}
+        {/* Map Section */}
+        {(effectiveLat && effectiveLng) && (
+          <div className="bg-white rounded-lg shadow-md p-6">
+            <h2 className="text-2xl font-semibold mb-4 text-gray-800 flex items-center">
+              <span className="mr-2">🗺️</span> Location Map
+            </h2>
+            <Map userLat={effectiveLat} userLng={effectiveLng} centers={centers} />
+          </div>
+        )}
       </div>
     </main>
   );
