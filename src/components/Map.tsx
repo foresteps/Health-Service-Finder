@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import { LatLngExpression } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -31,7 +32,17 @@ L.Icon.Default.mergeOptions({
 });
 
 export default function Map({ userLat, userLng, centers }: MapProps) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const defaultCenter: LatLngExpression = userLat && userLng ? [userLat, userLng] : [51.505, -0.09]; // London as fallback
+
+  if (!mounted) {
+    return <div className="h-96 w-full bg-gray-200 animate-pulse rounded-lg"></div>;
+  }
 
   return (
     <div className="h-96 w-full">
