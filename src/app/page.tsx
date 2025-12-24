@@ -85,16 +85,16 @@ export default function Home() {
   return (
     <main className="min-h-screen bg-gray-50">
       {/* Hero Section */}
-      <div className="bg-[#00ACB1] text-white py-16">
-        <div className="max-w-4xl mx-auto px-8 text-center">
-          <h1 className="text-4xl font-bold mb-4">🏥 Medical Centers Finder</h1>
-          <p className="text-xl opacity-90">
+      <div className="bg-[#00ACB1] text-white py-12 sm:py-16">
+        <div className="max-w-4xl mx-auto px-4 sm:px-8 text-center">
+          <h1 className="text-3xl sm:text-4xl font-bold mb-4">🏥 Medical Centers Finder</h1>
+          <p className="text-lg sm:text-xl opacity-90">
             Find hospitals and medical centers within your chosen radius
           </p>
         </div>
       </div>
 
-      <div className="max-w-4xl mx-auto px-8 py-8">
+      <div className="max-w-4xl mx-auto px-4 sm:px-8 py-6 sm:py-8">
         {/* Search Section */}
         <div className="bg-white rounded-lg shadow-md p-6 mb-8">
           <h2 className="text-2xl font-semibold mb-6 text-center text-gray-800">Choose Your Location</h2>
@@ -115,7 +115,7 @@ export default function Home() {
               <label htmlFor="address" className="block text-sm font-medium text-gray-700 mb-2">
                 Enter your address manually:
               </label>
-              <div className="flex gap-2">
+              <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   id="address"
                   type="text"
@@ -128,7 +128,7 @@ export default function Home() {
                 <button
                   onClick={handleGeocode}
                   disabled={geocoding || !address.trim()}
-                  className="px-6 py-3 bg-[#00ACB1] text-white rounded-lg hover:bg-[#008A8E] disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors font-medium"
+                  className="px-6 py-3 bg-[#00ACB1] text-white rounded-lg hover:bg-[#008A8E] disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors font-medium whitespace-nowrap"
                 >
                   {geocoding ? '🔍 Searching...' : '🔍 Search'}
                 </button>
@@ -219,7 +219,7 @@ export default function Home() {
         {/* Modal */}
         {showModal && selectedCenter && (
           <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center z-[99] p-4">
-            <div className="bg-white w-full max-w-2xl rounded-2xl p-6 max-h-[80vh] overflow-y-auto shadow-2xl animate-slide-up">
+            <div className="bg-white w-full max-w-2xl rounded-2xl p-4 sm:p-6 max-h-[80vh] overflow-y-auto shadow-2xl animate-slide-up">
               <div className="flex justify-between items-center mb-6">
                 <h3 className="text-2xl font-bold text-gray-900 flex items-center">
                   <span className="text-3xl mr-3">
