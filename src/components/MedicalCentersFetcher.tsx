@@ -1,93 +1,235 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-
-interface MedicalCenter {
-  id: number;
-  lat: number;
-  lon: number;
-  tags: {
-    name?: string;
-    amenity: string;
-    [key: string]: string | undefined;
-  };
-}
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { HealthService, ServiceCategoryId } from '../lib/healthServices';
+import { buildOverpassQuery } from '../lib/healthServices';
 
 interface MedicalCentersFetcherProps {
   lat: number | null;
   lng: number | null;
   radius: number;
-  onCenters: (centers: MedicalCenter[]) => void;
+  categoryIds: ServiceCategoryId[];
+  onCenters: (centers: HealthService[]) => void;
 }
 
-export default function MedicalCentersFetcher({ lat, lng, radius, onCenters }: MedicalCentersFetcherProps) {
+const OVERPASS_ENDPOINTS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.nchc.org.tw/api/interpreter',
+] as const;
+
+type OverpassElement = {
+  type: 'node' | 'way' | 'relation';
+  id: number;
+  lat?: number;
+  lon?: number;
+  center?: { lat: number; lon: number };
+  tags?: Record<string, string>;
+};
+
+export default function MedicalCentersFetcher({ lat, lng, radius, categoryIds, onCenters }: MedicalCentersFetcherProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
-  const fetchCenters = useCallback(async (latitude: number, longitude: number) => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      // Convert radius from km to meters
-      const radiusMeters = radius * 1000;
-      // Limit results to prevent timeouts, especially for large radii
-      const maxResults = Math.min(100, Math.max(20, radius * 2)); // Scale limit with radius, max 100
-      // Overpass API query for hospitals and clinics within specified radius
-      const query = `
-        [out:json][timeout:60];
-        (
-          node(around:${radiusMeters},${latitude},${longitude})[amenity=hospital];
-          node(around:${radiusMeters},${latitude},${longitude})[amenity=clinic];
-        );
-        out ${maxResults};
-      `;
-
-      const response = await fetch('https://overpass-api.de/api/interpreter', {
-        method: 'POST',
-        body: query,
-      });
-
-      if (!response.ok) {
-        if (response.status === 504) {
-          throw new Error('Search timed out. Try a smaller radius or different location.');
-        } else if (response.status === 429) {
-          throw new Error('Too many requests. Please wait a moment and try again.');
-        } else {
-          throw new Error(`API error: ${response.status} ${response.statusText}`);
-        }
-      }
-
-      const data = await response.json();
-      const centers: MedicalCenter[] = data.elements.map((element: { id: number; lat: number; lon: number; tags: Record<string, string> }) => ({
-        id: element.id,
-        lat: element.lat,
-        lon: element.lon,
-        tags: element.tags,
-      }));
-
-      onCenters(centers);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred');
-    } finally {
-      setLoading(false);
-    }
-  }, [onCenters, radius]);
+  const query = useMemo(() => {
+    if (lat === null || lng === null) return null;
+    const radiusMeters = radius * 1000;
+    const maxResults = Math.min(150, Math.max(30, radius * 3));
+    return buildOverpassQuery({
+      latitude: lat,
+      longitude: lng,
+      radiusMeters,
+      categoryIds,
+      timeoutSeconds: 120,
+      maxResults,
+    });
+  }, [categoryIds, lat, lng, radius]);
 
   useEffect(() => {
-    if (lat !== null && lng !== null) {
-      fetchCenters(lat, lng);
-    }
-  }, [lat, lng, radius, fetchCenters]);
+    if (!query) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
 
-  if (!lat || !lng) return null;
+    if (categoryIds.length === 0) {
+      setLoading(false);
+      setError(null);
+      onCenters([]);
+      return () => controller.abort();
+    }
+
+    const fetchCenters = async () => {
+      setLoading(true);
+      setError(null);
+      setNotice(null);
+
+      const sleep = (ms: number, signal: AbortSignal) =>
+        new Promise<void>((resolve, reject) => {
+          if (signal.aborted) {
+            reject(new DOMException('Aborted', 'AbortError'));
+            return;
+          }
+          const timeout = setTimeout(() => {
+            signal.removeEventListener('abort', onAbort);
+            resolve();
+          }, ms);
+          const onAbort = () => {
+            clearTimeout(timeout);
+            reject(new DOMException('Aborted', 'AbortError'));
+          };
+          signal.addEventListener('abort', onAbort, { once: true });
+        });
+
+      const fetchWithTimeout = async (url: string, body: string, signal: AbortSignal, timeoutMs: number) => {
+        const requestController = new AbortController();
+        const abort = () => requestController.abort();
+        signal.addEventListener('abort', abort, { once: true });
+        const timer = setTimeout(() => requestController.abort(), timeoutMs);
+        try {
+          return await fetch(url, { method: 'POST', body, signal: requestController.signal });
+        } finally {
+          clearTimeout(timer);
+          signal.removeEventListener('abort', abort);
+        }
+      };
+
+      try {
+        const buildQuery = (radiusKm: number, groupedByKey: boolean) =>
+          buildOverpassQuery({
+            latitude: lat!,
+            longitude: lng!,
+            radiusMeters: radiusKm * 1000,
+            categoryIds,
+            timeoutSeconds: 120,
+            maxResults: Math.min(150, Math.max(30, radiusKm * 3)),
+            groupedByKey,
+          });
+
+        const tryRequest = async (queryBody: string) => {
+          let lastRateLimit: number | null = null;
+          for (const endpoint of OVERPASS_ENDPOINTS) {
+            let response: Response;
+            try {
+              response = await fetchWithTimeout(endpoint, queryBody, controller.signal, 90_000);
+            } catch (err) {
+              if (err instanceof DOMException && err.name === 'AbortError') throw err;
+              continue;
+            }
+            if (response.ok) return response;
+
+            if (response.status === 429) {
+              const retryAfterHeader = response.headers.get('retry-after');
+              const retryAfterSeconds = retryAfterHeader ? Number.parseInt(retryAfterHeader, 10) : NaN;
+              lastRateLimit = Number.isFinite(retryAfterSeconds) ? retryAfterSeconds : 2;
+              continue;
+            }
+
+            if (response.status === 504) continue;
+            return response;
+          }
+
+          if (lastRateLimit !== null) {
+            await sleep(lastRateLimit * 1000, controller.signal);
+            const endpoint = OVERPASS_ENDPOINTS[0];
+            return await fetchWithTimeout(endpoint, queryBody, controller.signal, 90_000);
+          }
+
+          return null;
+        };
+
+        let response = await tryRequest(query);
+        let usedFallbackRadius = false;
+        let usedLegacyQuery = false;
+
+        if (response?.status === 400) {
+          response = await tryRequest(buildQuery(radius, false));
+          usedLegacyQuery = true;
+          if (response?.ok) setNotice('Using compatibility mode to avoid Overpass query errors.');
+        }
+
+        if (!response || (response.status === 504 && radius > 1)) {
+          const fallbackRadiusKm = Math.max(1, Math.floor(radius * 0.5));
+          response = await tryRequest(buildQuery(fallbackRadiusKm, true));
+          usedFallbackRadius = true;
+          if (response?.status === 400) {
+            response = await tryRequest(buildQuery(fallbackRadiusKm, false));
+            usedLegacyQuery = true;
+          }
+          if (response?.ok) {
+            setNotice(`Overpass is busy — showing results within ${fallbackRadiusKm} km to avoid timeouts.`);
+          }
+        }
+
+        if (!response) throw new Error('Search timed out. Try a smaller radius or different location.');
+        if (!response.ok) {
+          if (response.status === 504) throw new Error('Search timed out. Try a smaller radius or different location.');
+          if (response.status === 429) throw new Error('Too many requests. Please wait a moment and try again.');
+          if (response.status === 400) {
+            let details = '';
+            try {
+              const text = await response.text();
+              const normalized = text.replace(/\s+/g, ' ').trim();
+              details = normalized ? `: ${normalized.slice(0, 220)}` : '';
+            } catch {
+              // ignore
+            }
+            throw new Error(`API error: 400 Bad Request${details}`);
+          }
+          throw new Error(`API error: ${response.status} ${response.statusText}`);
+        }
+
+        const data: { elements: OverpassElement[] } = await response.json();
+        const services: HealthService[] = data.elements
+          .map((element) => {
+            const latValue = element.type === 'node' ? element.lat : element.center?.lat;
+            const lonValue = element.type === 'node' ? element.lon : element.center?.lon;
+            if (latValue === undefined || lonValue === undefined) return null;
+            return {
+              osmType: element.type,
+              id: element.id,
+              lat: latValue,
+              lon: lonValue,
+              tags: element.tags ?? {},
+            } satisfies HealthService;
+          })
+          .filter((s): s is HealthService => s !== null);
+
+        onCenters(services);
+        if (!usedFallbackRadius && !usedLegacyQuery) setNotice(null);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          if (controller.signal.aborted) return;
+          setError('Search timed out. Try a smaller radius or different location.');
+          return;
+        }
+        setError(err instanceof Error ? err.message : 'An error occurred');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    void fetchCenters();
+    return () => controller.abort();
+  }, [categoryIds, lat, lng, onCenters, query, radius]);
+
+  if (lat === null || lng === null) return null;
 
   return (
     <div className="mb-4 text-center">
       {loading && (
         <div className="inline-flex items-center px-4 py-2 bg-[#00ACB1] text-white rounded-lg">
           <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-          Loading medical centers...
+          Loading health services...
+        </div>
+      )}
+      {notice && !error && !loading && (
+        <div className="bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-3 rounded-lg">
+          <div className="flex items-center">
+            <span className="mr-2">ℹ️</span>
+            <span>{notice}</span>
+          </div>
         </div>
       )}
       {error && (

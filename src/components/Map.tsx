@@ -4,22 +4,13 @@ import { useEffect, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import { LatLngExpression } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-
-interface MedicalCenter {
-  id: number;
-  lat: number;
-  lon: number;
-  tags: {
-    name?: string;
-    amenity: string;
-    [key: string]: string | undefined;
-  };
-}
+import type { HealthService } from '../lib/healthServices';
+import { formatPrimaryType, iconForTags } from '../lib/healthServices';
 
 interface MapProps {
   userLat: number | null;
   userLng: number | null;
-  centers: MedicalCenter[];
+  centers: HealthService[];
 }
 
 // Fix for default markers in react-leaflet
@@ -57,11 +48,13 @@ export default function Map({ userLat, userLng, centers }: MapProps) {
           </Marker>
         )}
         {centers.map((center) => (
-          <Marker key={center.id} position={[center.lat, center.lon]}>
+          <Marker key={`${center.osmType}-${center.id}`} position={[center.lat, center.lon]}>
             <Popup>
               <div>
-                <h3 className="font-bold">{center.tags.name || 'Unnamed'}</h3>
-                <p>Type: {center.tags.amenity}</p>
+                <h3 className="font-bold">
+                  {iconForTags(center.tags)} {center.tags.name || 'Unnamed'}
+                </h3>
+                <p className="capitalize">Type: {formatPrimaryType(center.tags)}</p>
                 {center.tags['addr:street'] && (
                   <p>Address: {center.tags['addr:street']} {center.tags['addr:housenumber']}</p>
                 )}

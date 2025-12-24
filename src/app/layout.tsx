@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Next.js Template",
-  description: "A minimal Next.js starter template",
+  title: "Health Services Finder",
+  description: "Find nearby hospitals, clinics, pharmacies, and other health services using OpenStreetMap data.",
 };
 
 export default function RootLayout({

@@ -1,10 +1,10 @@
 # Medical Centers Finder App
 
 ## Purpose
-This Next.js application helps users find addresses of medical centers and hospitals within a configurable radius of their current location or a manually entered address.
+This Next.js application helps users find nearby health services (hospitals, clinics, pharmacies, labs, and more) within a configurable radius of their current location or a manually entered address.
 
 ## Goals
-- Provide quick access to nearby healthcare facilities
+- Provide quick access to nearby healthcare services
 - Display locations on an interactive map
 - Show detailed addresses and contact information when available
 
@@ -12,10 +12,10 @@ This Next.js application helps users find addresses of medical centers and hospi
 - Geolocation-based search using browser's navigator API
 - Manual address input with geocoding via Nominatim API
 - Configurable search radius (1-50 km)
-- Integration with OpenStreetMap's Overpass API for querying healthcare facilities
+- Integration with OpenStreetMap's Overpass API for querying health services (nodes/ways/relations)
 - Interactive map display using Leaflet
 - Responsive design with Tailwind CSS
-- Displays list of medical centers with addresses and contact info
+- Displays list of health services with addresses and contact info (when available)
 - Map markers with popups showing facility details
 - Clickable result cards with detailed slide-up modal
 - Comprehensive facility information display
